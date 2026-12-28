@@ -3,8 +3,15 @@
 VBIOS ROM images and their provenance record, `manifest.json`. Nothing else
 belongs here, so the tooling can be split out or published without the ROMs.
 
-These images are AMD's proprietary firmware. CI refuses any `.rom` file here
-while the repository is public.
+These images are AMD's proprietary firmware and this repository is public,
+so the ROM files themselves stay in your local checkout: `.gitignore`
+excludes `roms/*.rom`, and CI fails if one is committed anyway. Only
+`manifest.json` (provenance and hashes, no firmware) is committed.
+
+- Locally, with the ROMs present: `python3 -m vbios_inspect verify` checks
+  every file in full.
+- In CI, without them: `python3 -m vbios_inspect verify --allow-missing`
+  checks each entry's fields and known answers.
 
 ## Adding a ROM
 

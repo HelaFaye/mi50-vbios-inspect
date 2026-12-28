@@ -11,7 +11,8 @@ VBIOS with Resizable BAR so BAR0 can be shrunk to 256 MiB.
 - `reference/known-vbios.json`: the community comparison's VBIOS table
   ([gist](https://gist.github.com/evilJazz/14a4c82a67f2c52a6bb5f9cea02f5e13)),
   used to cross-check each ROM's known answer.
-- `roms/`: ROM images plus `manifest.json` (provenance). See `roms/README.md`.
+- `roms/`: `manifest.json` (provenance, committed) plus local, git-ignored
+  ROM images. See `roms/README.md`.
 - `findings/`: derived results, kept apart from the ROMs.
 - `tests/`: synthetic ROMs only.
 
@@ -43,7 +44,6 @@ flashing the image and reading the card's own capability, e.g. with mi50-arm's
 ## Rules
 
 - ROM files only in `roms/`, each with a complete `manifest.json` entry.
-- ROMs only while the repository is private: CI fails otherwise.
+- The repository is public: ROM files stay local (`roms/*.rom` is
+  git-ignored), and CI fails if one is committed. The manifest is committed.
 - CI reads ROMs from the checkout only; nothing is downloaded.
-- Removing ROMs later means rewriting history; decide that before anyone else
-  clones the repository.

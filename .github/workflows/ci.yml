@@ -31,5 +31,7 @@ jobs:
           echo "private=$REPO_PRIVATE; tracked ROM files: $(printf '%s' "$roms" | grep -c . || true)"
       - name: unit tests (synthetic ROMs)
         run: python -m unittest discover -s tests -v
-      - name: every ROM matches roms/manifest.json
-        run: python -m vbios_inspect verify roms
+      # The repository is public, so ROM files stay local (git-ignored); CI
+      # checks the committed manifest's provenance and known answers.
+      - name: roms/manifest.json provenance and known answers
+        run: python -m vbios_inspect verify roms --allow-missing

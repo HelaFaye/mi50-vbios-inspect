@@ -208,6 +208,18 @@ class ManifestTests(unittest.TestCase):
         (self.roms / "manifest.json").write_text(json.dumps({"schema": "other", "roms": []}))
         self.assertTrue(any("schema must be" in e for e in verify(self.roms)))
 
+    def test_allow_missing_checks_metadata_but_not_absent_files(self) -> None:
+        (self.roms / "b.rom").unlink()
+        self.assertIn("roms/b.rom: listed in manifest.json but missing", verify(self.roms))
+        self.assertEqual(verify(self.roms, allow_missing=True), [])
+        self.entries[1]["resizable_bar"] = True
+        self.write()
+        self.assertTrue(any("contradicts reference" in e for e in verify(self.roms, allow_missing=True)))
+        (self.roms / "a.rom").write_bytes(self.b)
+        self.assertTrue(any("roms/a.rom: sha256" in e for e in verify(self.roms, allow_missing=True)))
+        (self.roms / "extra.rom").write_bytes(self.a)
+        self.assertIn("roms/extra.rom: not in manifest.json", verify(self.roms, allow_missing=True))
+
     def test_cli_exit_codes(self) -> None:
         self.assertEqual(main(["verify", str(self.roms)]), 0)
         (self.roms / "a.rom").write_bytes(self.b)

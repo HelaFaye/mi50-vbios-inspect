@@ -96,8 +96,14 @@ def check_reference(entry: dict[str, Any], where: str, reference: dict[str, dict
     return errors
 
 
-def verify(roms_dir: Path, reference_path: Path = REFERENCE) -> list[str]:
-    """Return every problem found; an empty list means the ROM set is verified."""
+def verify(roms_dir: Path, reference_path: Path = REFERENCE, allow_missing: bool = False) -> list[str]:
+    """Return every problem found; an empty list means the ROM set is verified.
+
+    allow_missing=True checks the manifest's own fields and reference answers
+    without the ROM files, for a public checkout where the ROMs are kept
+    local and git-ignored. Any ROM file that *is* present is still checked
+    in full, and an unlisted ROM file is still an error.
+    """
     try:
         reference = load_reference(reference_path)
     except (OSError, ValueError, KeyError) as exc:
@@ -125,8 +131,9 @@ def verify(roms_dir: Path, reference_path: Path = REFERENCE) -> list[str]:
     on_disk = {path.name for path in roms_dir.glob("*.rom")}
     for name in sorted(on_disk - listed.keys()):
         errors.append(f"roms/{name}: not in manifest.json")
-    for name in sorted(listed.keys() - on_disk):
-        errors.append(f"roms/{name}: listed in manifest.json but missing")
+    if not allow_missing:
+        for name in sorted(listed.keys() - on_disk):
+            errors.append(f"roms/{name}: listed in manifest.json but missing")
 
     for name in sorted(on_disk & listed.keys()):
         entry, path = listed[name], roms_dir / name
