@@ -1,0 +1,62 @@
+{
+  "schema": "mi50-vbios-reference-v1",
+  "source": {
+    "title": "MI50_32GB_VBIOS.md (community comparison by evilJazz)",
+    "url": "https://gist.github.com/evilJazz/14a4c82a67f2c52a6bb5f9cea02f5e13",
+    "read": "2026-12-28",
+    "gist_revisions_at_read": 24,
+    "tested_on": "x86 (Ryzen 9 5950X, MSI MEG X570), AMD's original PCB only",
+    "checksums_published": false
+  },
+  "vbios": [
+    {
+      "part_number": "113-D163A1XT-045",
+      "version": "016.004.000.045.000000",
+      "card": "Apple Radeon Pro VII 32 GB",
+      "techpowerup_ids": ["276180", "278241"],
+      "resizable_bar": true,
+      "bar0": "32 GiB",
+      "max_pcie_gen": 3,
+      "power_cap_w": 300,
+      "uefi": true,
+      "display": true
+    },
+    {
+      "part_number": "113-D1631711-100",
+      "version": "016.004.000.064.016969",
+      "card": "AMD MI50 32 GB (2021)",
+      "techpowerup_ids": ["275395"],
+      "resizable_bar": false,
+      "bar0": "16 GiB",
+      "max_pcie_gen": 4,
+      "power_cap_w": 225,
+      "uefi": false,
+      "display": false
+    },
+    {
+      "part_number": "113-D1631700-111",
+      "version": "016.004.000.056.013522",
+      "card": "AMD MI50 32 GB (2020)",
+      "techpowerup_ids": ["274474"],
+      "resizable_bar": true,
+      "bar0": "32 GiB",
+      "max_pcie_gen": 4,
+      "power_cap_w": 225,
+      "uefi": false,
+      "display": false
+    },
+    {
+      "part_number": "113-D1640200-043",
+      "version": "016.004.000.043.012098",
+      "card": "Radeon Pro V420 32 GB",
+      "techpowerup_ids": [],
+      "other_source": "katastrophos.net (V420.rom)",
+      "resizable_bar": true,
+      "bar0": "32 GiB",
+      "max_pcie_gen": 4,
+      "power_cap_w": 178,
+      "uefi": true,
+      "display": true
+    }
+  ]
+}

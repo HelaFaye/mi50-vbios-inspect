@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # ROMs are AMD's proprietary firmware: never publish them.
+      - name: no ROM images while the repository is public
+        env:
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          roms=$(git ls-files -- '*.rom' '*.ROM' '*.bin' | grep -v '^tests/' || true)
+          outside=$(git ls-files -- '*.rom' '*.ROM' | grep -v '^roms/' || true)
+          if [ -n "$outside" ]; then
+            echo "ROM files outside roms/:"; echo "$outside"; exit 1
+          fi
+          if [ -n "$roms" ] && [ "$REPO_PRIVATE" != "true" ]; then
+            echo "This repository is public (private=$REPO_PRIVATE); remove these ROM files:"; echo "$roms"; exit 1
+          fi
+          echo "private=$REPO_PRIVATE; tracked ROM files: $(printf '%s' "$roms" | grep -c . || true)"
+      - name: unit tests (synthetic ROMs)
+        run: python -m unittest discover -s tests -v
+      - name: every ROM matches roms/manifest.json
+        run: python -m vbios_inspect verify roms
