@@ -133,7 +133,7 @@ mi50-vbios-inspect inspects AMD Vega 20 (MI50/MI60/Radeon Pro VII) VBIOS ROM ima
 
 ### PowerPlay layout
 - `vbios_inspect/powerplay.py` reads the Vega 20 PowerPlay table at byte offsets produced by compiling the Linux v6.18 amdgpu headers (`tools/vega20_pptable_offsets.c`, which documents the fetch-and-compile steps). Never hand-edit or hand-count an offset: regenerate them with that tool when moving to another kernel, and record the kernel version.
-- The offsets were cross-checked against upp (`github.com/sibradzic/upp`, commit `3db7f14`, GPL-3.0): all 29 offsets and the 1730-byte size match. upp is a reference only; do not copy its code into this MIT-compatible codebase without a licence decision.
+- The offsets were cross-checked against upp (`github.com/sibradzic/upp`, commit `3db7f14`, GPL-3.0): all 29 offsets and the 1730-byte size match. upp is a reference only; do not copy its code here without a licence decision (this repository has no licence file yet).
 - The comparison of the highest PCIe generation and `SocketPowerLimitAc0` with the reference table's "max PCIe Gen" and "power cap" is an assumed mapping. Keep it report-only (not enforced by `verify`) until a real ROM confirms it, and record that confirmation in `findings/`.
 
 ### Safety
