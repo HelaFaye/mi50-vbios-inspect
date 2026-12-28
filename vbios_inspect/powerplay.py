@@ -12,6 +12,12 @@ Layout source: Linux v6.18, drivers/gpu/drm/amd/
 The byte offsets below were produced by compiling those headers with
 tools/vega20_pptable_offsets.c (offsetof), not counted by hand.
 
+Independent cross-check (2026-12-28): upp (github.com/sibradzic/upp, commit
+3db7f14, GPL-3.0) generates its own ctypes layout from the kernel headers in
+src/upp/atom_gen/vega20_pptable.py. All 29 offsets used here, and the 1730-byte
+table size, match it. upp also finds the table through the master data
+table's PowerPlayInfo entry, as find_powerplay() does. No upp code is used.
+
 This reads clocks, PCIe link levels and power/thermal limits. It says
 nothing about Resizable BAR, which is not part of this table.
 """
