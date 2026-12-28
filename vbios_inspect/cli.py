@@ -5,14 +5,23 @@ import argparse
 import json
 from pathlib import Path
 
-from vbios_inspect.manifest import verify
+from vbios_inspect.manifest import load_reference, verify
 from vbios_inspect.parse import parse_rom
+from vbios_inspect.powerplay import compare_with_reference, parse_powerplay
+
+
+def describe(rom: bytes) -> dict:
+    info = parse_rom(rom)
+    info["powerplay"] = parse_powerplay(rom)
+    known = load_reference().get(info["part_number"] or "")
+    info["reference_comparison"] = compare_with_reference(info["powerplay"], known)
+    return info
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m vbios_inspect", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    parse_cmd = commands.add_parser("parse", help="print the structure of one ROM file as JSON")
+    parse_cmd = commands.add_parser("parse", help="print the structure and PowerPlay limits of one ROM file as JSON")
     parse_cmd.add_argument("rom", type=Path)
     verify_cmd = commands.add_parser("verify", help="check every ROM in a directory against its manifest.json")
     verify_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
@@ -21,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "parse":
-        print(json.dumps(parse_rom(args.rom.read_bytes()), indent=2))
+        print(json.dumps(describe(args.rom.read_bytes()), indent=2))
         return 0
     errors = verify(args.roms_dir, allow_missing=args.allow_missing)
     for error in errors:

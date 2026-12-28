@@ -30,7 +30,7 @@ jobs:
           fi
           echo "private=$REPO_PRIVATE; tracked ROM files: $(printf '%s' "$roms" | grep -c . || true)"
       - name: unit tests (synthetic ROMs)
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -t . -v
       # The repository is public, so ROM files stay local (git-ignored); CI
       # checks the committed manifest's provenance and known answers.
       - name: roms/manifest.json provenance and known answers
