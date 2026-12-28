@@ -116,9 +116,9 @@ mi50-vbios-inspect inspects AMD Vega 20 (MI50/MI60/Radeon Pro VII) VBIOS ROM ima
 
 ### Commands
 - Python 3.10+, standard library only (CI uses 3.12). Do not add runtime dependencies without a recorded reason.
-- Unit tests: run the same command as `.github/workflows/ci.yml` (currently `python -m unittest discover -s tests -v`).
+- Unit tests: run the same command as `.github/workflows/ci.yml` (currently `python -m unittest discover -s tests -t . -v`; `-t .` lets test modules import each other's synthetic-ROM builders).
 - Manifest: `python -m vbios_inspect verify roms` locally with the ROMs present; `python -m vbios_inspect verify roms --allow-missing` without them, as CI does.
-- `python -m vbios_inspect parse FILE` prints a ROM's structure and identity as JSON.
+- `python -m vbios_inspect parse FILE` prints a ROM's structure, identity and PowerPlay limits as JSON.
 
 ### ROM files (AMD proprietary firmware)
 - The repository is public. Never commit a ROM image: `roms/*.rom` is git-ignored, and the CI step "no ROM images while the repository is public" fails on any committed `.rom`, or on any ROM outside `roms/`. Do not weaken that guard, or the ignore rule, to make a change pass.
@@ -130,6 +130,11 @@ mi50-vbios-inspect inspects AMD Vega 20 (MI50/MI60/Radeon Pro VII) VBIOS ROM ima
 - `reference/known-vbios.json` transcribes the community comparison (evilJazz, gist `14a4c82a67f2c52a6bb5f9cea02f5e13`, revision 24, read 2026-12-28, tested on x86 with AMD's original PCB). Change it only to follow that source or a better-sourced measurement, and record the source and date. Never edit it to make a manifest entry pass.
 - Do not claim from a ROM file whether it enables Resizable BAR or which BAR sizes it offers: that setting is in undocumented, signed AMD data. The known answer comes from the reference table and is confirmed only by flashing the image and reading the card's capability, e.g. with mi50-arm `scripts/mi50-vbios-identify.py`. Label anything else as unverified.
 - The community comparison reports that the MI50 RSA-checks its VBIOS at start-up, so modified images do not run. Do not add VBIOS editing, patching or re-signing tools here.
+
+### PowerPlay layout
+- `vbios_inspect/powerplay.py` reads the Vega 20 PowerPlay table at byte offsets produced by compiling the Linux v6.18 amdgpu headers (`tools/vega20_pptable_offsets.c`, which documents the fetch-and-compile steps). Never hand-edit or hand-count an offset: regenerate them with that tool when moving to another kernel, and record the kernel version.
+- The offsets were cross-checked against upp (`github.com/sibradzic/upp`, commit `3db7f14`, GPL-3.0): all 29 offsets and the 1730-byte size match. upp is a reference only; do not copy its code into this MIT-compatible codebase without a licence decision.
+- The comparison of the highest PCIe generation and `SocketPowerLimitAc0` with the reference table's "max PCIe Gen" and "power cap" is an assumed mapping. Keep it report-only (not enforced by `verify`) until a real ROM confirms it, and record that confirmation in `findings/`.
 
 ### Safety
 - This repository never flashes or writes to a card. Do not add scripts that run `amdvbflash` write operations or otherwise modify hardware; flashing is the operator's decision, made outside this repository.
