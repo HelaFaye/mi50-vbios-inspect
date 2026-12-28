@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+# AMD VBIOS images are proprietary: keep them local, never commit them here.
+roms/*.rom
+roms/*.ROM
