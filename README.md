@@ -8,7 +8,8 @@ VBIOS with Resizable BAR so BAR0 can be shrunk to 256 MiB.
 ## Layout
 
 - `vbios_inspect/`: ROM structure parser (`parse.py`), Vega 20 PowerPlay
-  parser (`powerplay.py`), manifest checker (`manifest.py`), CLI.
+  parser (`powerplay.py`), manifest checker (`manifest.py`), the shared model
+  every front-end uses (`inventory.py`: ROM list and comparison), CLI.
 - `tools/vega20_pptable_offsets.c`: regenerates the PowerPlay offsets from
   the Linux amdgpu headers.
 - `reference/known-vbios.json`: the community comparison's VBIOS table
@@ -23,6 +24,8 @@ VBIOS with Resizable BAR so BAR0 can be shrunk to 256 MiB.
 
 ```bash
 python3 -m vbios_inspect parse roms/274474.rom   # structure, identity, PowerPlay limits
+python3 -m vbios_inspect list                    # one line per manifest ROM (--json for all fields)
+python3 -m vbios_inspect compare roms/274474.rom roms/275395.rom   # how two images differ (--json)
 python3 -m vbios_inspect verify                  # every ROM against roms/manifest.json
 python3 -m unittest discover -s tests -t .
 ```
