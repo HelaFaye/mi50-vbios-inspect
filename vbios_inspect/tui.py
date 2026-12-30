@@ -10,6 +10,7 @@ only by run().
 """
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 from typing import Any, Callable
 
@@ -59,7 +60,7 @@ def detail_lines(record: dict[str, Any], info: dict[str, Any] | None) -> list[st
         f"  BAR0:          {_v(record.get('ref_bar0'))}",
     ]
     if record.get("notes"):
-        lines += ["", "Notes", f"  {record['notes']}"]
+        lines += ["", "Notes"] + textwrap.wrap(record["notes"], 76, initial_indent="  ", subsequent_indent="  ")
     if not record.get("present"):
         lines += ["", "The ROM file is not present in this checkout."]
         return lines

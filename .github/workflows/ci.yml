@@ -35,3 +35,17 @@ jobs:
       # checks the committed manifest's provenance and known answers.
       - name: roms/manifest.json provenance and known answers
         run: python -m vbios_inspect verify roms --allow-missing
+      # The Qt UI is optional (PyQt6, pinned in requirements-gui.txt). The steps
+      # above run without it, which proves the core, CLI and TUI do not need it;
+      # these steps install it and run the UI tests headless. The system
+      # libraries are the ones Qt's offscreen platform plugin links against.
+      - name: install the optional Qt UI dependency
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          python -m pip install -r requirements-gui.txt
+      - name: Qt UI tests (headless, synthetic ROMs)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        timeout-minutes: 5
+        run: python -m unittest tests.test_gui -v
