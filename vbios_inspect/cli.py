@@ -1,8 +1,10 @@
-"""Command line: parse, list or compare ROMs, open the terminal UI, or verify roms/ against its manifest."""
+"""Command line: parse, list or compare ROMs, open the terminal or Qt UI, or verify roms/ against its manifest."""
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +110,8 @@ def main(argv: list[str] | None = None) -> int:
     tui_cmd = commands.add_parser("tui", help="browse and compare the manifest ROMs in a terminal UI (curses)")
     tui_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
     tui_cmd.add_argument("--dump", action="store_true", help="print the list screen as text instead of opening the UI")
+    gui_cmd = commands.add_parser("gui", help="browse and compare the manifest ROMs in a Qt window (needs PyQt6)")
+    gui_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
     verify_cmd = commands.add_parser("verify", help="check every ROM in a directory against its manifest.json")
     verify_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
     verify_cmd.add_argument("--allow-missing", action="store_true",
@@ -135,6 +139,14 @@ def main(argv: list[str] | None = None) -> int:
             print(tui.dump(args.roms_dir))
             return 0
         return tui.run(args.roms_dir)
+    if args.command == "gui":
+        try:
+            gui = importlib.import_module("vbios_inspect.gui")  # PyQt6 is optional; only this command needs it
+        except ImportError as exc:
+            print(f"The Qt UI needs PyQt6 ({exc}). Install it with: python -m pip install -r requirements-gui.txt",
+                  file=sys.stderr)
+            return 2
+        return gui.run(args.roms_dir)
     errors = verify(args.roms_dir, allow_missing=args.allow_missing)
     for error in errors:
         print(f"FAIL: {error}")
