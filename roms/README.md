@@ -26,7 +26,7 @@ excludes `roms/*.rom`, and CI fails if one is committed anyway. Only
      "part_number": "113-D1631700-111",
      "version": "016.004.000.056.013522",
      "sha256": "<sha256sum of the file>",
-     "size_bytes": 1048576,
+     "size_bytes": 524288,
      "downloaded": "YYYY-MM-DD",
      "card": "AMD MI50 32 GB (2020)",
      "resizable_bar": true,
