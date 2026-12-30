@@ -1,21 +1,95 @@
-"""Command line: parse a ROM, or verify roms/ against its manifest."""
+"""Command line: parse, list or compare ROMs, or verify roms/ against its manifest."""
 from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
-from vbios_inspect.manifest import load_reference, verify
-from vbios_inspect.parse import parse_rom
-from vbios_inspect.powerplay import compare_with_reference, parse_powerplay
+from vbios_inspect.inventory import compare, describe, load_inventory
+from vbios_inspect.manifest import verify
+
+__all__ = ["describe", "main"]
+
+LIST_COLUMNS = (
+    ("file", "File"),
+    ("part_number", "Part number"),
+    ("card", "Card"),
+    ("max_pcie_gen", "PCIe"),
+    ("power_ac_w", "AC W"),
+    ("efi", "EFI"),
+    ("ref_resizable_bar", "ReBAR (ref)"),
+    ("ref_bar0", "BAR0 (ref)"),
+    ("status", "Status"),
+)
 
 
-def describe(rom: bytes) -> dict:
-    info = parse_rom(rom)
-    info["powerplay"] = parse_powerplay(rom)
-    known = load_reference().get(info["part_number"] or "")
-    info["reference_comparison"] = compare_with_reference(info["powerplay"], known)
-    return info
+def _cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return str(value)
+
+
+def record_status(record: dict[str, Any]) -> str:
+    if not record["present"]:
+        return "missing"
+    if record["sha256_matches"] is False:
+        return "SHA-256 MISMATCH"
+    if record["same_as"]:
+        return f"same as {record['same_as']}"
+    return "ok"
+
+
+def list_rows(records: list[dict[str, Any]]) -> list[dict[str, str]]:
+    rows = []
+    for r in records:
+        s = r["summary"] or {}
+        row = {
+            "file": r["file"],
+            "part_number": s.get("part_number") or r["manifest_part_number"],
+            "card": r["card"],
+            "max_pcie_gen": s.get("max_pcie_gen"),
+            "power_ac_w": s.get("power_ac_w"),
+            "efi": s.get("efi"),
+            "ref_resizable_bar": r["ref_resizable_bar"],
+            "ref_bar0": r["ref_bar0"],
+            "status": record_status(r),
+        }
+        rows.append({k: _cell(v) for k, v in row.items()})
+    return rows
+
+
+def format_table(rows: list[dict[str, str]]) -> str:
+    widths = {k: max([len(title)] + [len(r[k]) for r in rows]) for k, title in LIST_COLUMNS}
+    lines = ["  ".join(title.ljust(widths[k]) for k, title in LIST_COLUMNS).rstrip()]
+    lines.append("  ".join("-" * widths[k] for k, _ in LIST_COLUMNS))
+    for r in rows:
+        lines.append("  ".join(r[k].ljust(widths[k]) for k, _ in LIST_COLUMNS).rstrip())
+    return "\n".join(lines)
+
+
+def format_compare(result: dict[str, Any]) -> str:
+    a, b = result["a"], result["b"]
+    lines = [f"A: {a['part_number']} {a['version']} ({a['sha256'][:12]})",
+             f"B: {b['part_number']} {b['version']} ({b['sha256'][:12]})"]
+    if result["identical"]:
+        lines.append("Identical files.")
+        return "\n".join(lines)
+    for title, key in (("Identity", "identity_differences"), ("PowerPlay", "powerplay_differences")):
+        diffs = result[key]
+        lines.append(f"{title}: {'no differences' if not diffs else f'{len(diffs)} field(s) differ'}")
+        for d in diffs:
+            lines.append(f"  {d['field']}: {json.dumps(d['a'])} -> {json.dumps(d['b'])}")
+    pp = result["powerplay_bytes"]
+    if pp:
+        lines.append(f"PowerPlay table bytes: {pp['differing_bytes']} differ "
+                     f"(sizes {pp['size_a']} / {pp['size_b']})")
+    img = result["image_bytes"]
+    lines.append(f"Image bytes: lengths {img['length_a']} / {img['length_b']}, "
+                 f"{img['differing_bytes_in_common_length']} differ in the common length")
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,6 +97,13 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     parse_cmd = commands.add_parser("parse", help="print the structure and PowerPlay limits of one ROM file as JSON")
     parse_cmd.add_argument("rom", type=Path)
+    list_cmd = commands.add_parser("list", help="one line per manifest ROM: identity, limits and the reference answers")
+    list_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
+    list_cmd.add_argument("--json", action="store_true", help="print the full records as JSON")
+    compare_cmd = commands.add_parser("compare", help="show how two ROM files differ")
+    compare_cmd.add_argument("rom_a", type=Path)
+    compare_cmd.add_argument("rom_b", type=Path)
+    compare_cmd.add_argument("--json", action="store_true", help="print the comparison as JSON")
     verify_cmd = commands.add_parser("verify", help="check every ROM in a directory against its manifest.json")
     verify_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
     verify_cmd.add_argument("--allow-missing", action="store_true",
@@ -31,6 +112,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "parse":
         print(json.dumps(describe(args.rom.read_bytes()), indent=2))
+        return 0
+    if args.command == "list":
+        records = load_inventory(args.roms_dir)
+        if args.json:
+            print(json.dumps(records, indent=2))
+        else:
+            print(format_table(list_rows(records)))
+            print("ReBAR and BAR0 are the reference table's answers, not read from the files.")
+        return 0
+    if args.command == "compare":
+        result = compare(args.rom_a.read_bytes(), args.rom_b.read_bytes())
+        print(json.dumps(result, indent=2) if args.json else format_compare(result))
         return 0
     errors = verify(args.roms_dir, allow_missing=args.allow_missing)
     for error in errors:

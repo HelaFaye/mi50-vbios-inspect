@@ -118,7 +118,8 @@ mi50-vbios-inspect inspects AMD Vega 20 (MI50/MI60/Radeon Pro VII) VBIOS ROM ima
 - Python 3.10+, standard library only (CI uses 3.12). Do not add runtime dependencies without a recorded reason.
 - Unit tests: run the same command as `.github/workflows/ci.yml` (currently `python -m unittest discover -s tests -t . -v`; `-t .` lets test modules import each other's synthetic-ROM builders).
 - Manifest: `python -m vbios_inspect verify roms` locally with the ROMs present; `python -m vbios_inspect verify roms --allow-missing` without them, as CI does.
-- `python -m vbios_inspect parse FILE` prints a ROM's structure, identity and PowerPlay limits as JSON.
+- `python -m vbios_inspect parse FILE` prints a ROM's structure, identity and PowerPlay limits as JSON; `list [DIR]` and `compare A B` (both with `--json`) print the manifest inventory and the differences between two images.
+- Front-ends (CLI, and the planned curses TUI and Qt GUI) build on `vbios_inspect/inventory.py` only, so they show the same data. Put new derived values there, not in a front-end. Keep reference-table answers labelled as such (`ref_*`) in every view.
 
 ### ROM files (AMD proprietary firmware)
 - The repository is public. Never commit a ROM image: `roms/*.rom` is git-ignored, and the CI step "no ROM images while the repository is public" fails on any committed `.rom`, or on any ROM outside `roms/`. Do not weaken that guard, or the ignore rule, to make a change pass.
