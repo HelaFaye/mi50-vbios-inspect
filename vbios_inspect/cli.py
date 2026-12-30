@@ -1,4 +1,4 @@
-"""Command line: parse, list or compare ROMs, or verify roms/ against its manifest."""
+"""Command line: parse, list or compare ROMs, open the terminal UI, or verify roms/ against its manifest."""
 from __future__ import annotations
 
 import argparse
@@ -11,16 +11,17 @@ from vbios_inspect.manifest import verify
 
 __all__ = ["describe", "main"]
 
+# Most important first: an 80-column serial console cuts off the right side.
 LIST_COLUMNS = (
     ("file", "File"),
     ("part_number", "Part number"),
-    ("card", "Card"),
+    ("ref_resizable_bar", "ReBAR (ref)"),
+    ("ref_bar0", "BAR0 (ref)"),
     ("max_pcie_gen", "PCIe"),
     ("power_ac_w", "AC W"),
     ("efi", "EFI"),
-    ("ref_resizable_bar", "ReBAR (ref)"),
-    ("ref_bar0", "BAR0 (ref)"),
     ("status", "Status"),
+    ("card", "Card"),
 )
 
 
@@ -104,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     compare_cmd.add_argument("rom_a", type=Path)
     compare_cmd.add_argument("rom_b", type=Path)
     compare_cmd.add_argument("--json", action="store_true", help="print the comparison as JSON")
+    tui_cmd = commands.add_parser("tui", help="browse and compare the manifest ROMs in a terminal UI (curses)")
+    tui_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
+    tui_cmd.add_argument("--dump", action="store_true", help="print the list screen as text instead of opening the UI")
     verify_cmd = commands.add_parser("verify", help="check every ROM in a directory against its manifest.json")
     verify_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
     verify_cmd.add_argument("--allow-missing", action="store_true",
@@ -125,6 +129,12 @@ def main(argv: list[str] | None = None) -> int:
         result = compare(args.rom_a.read_bytes(), args.rom_b.read_bytes())
         print(json.dumps(result, indent=2) if args.json else format_compare(result))
         return 0
+    if args.command == "tui":
+        from vbios_inspect import tui  # imports curses only when the UI opens
+        if args.dump:
+            print(tui.dump(args.roms_dir))
+            return 0
+        return tui.run(args.roms_dir)
     errors = verify(args.roms_dir, allow_missing=args.allow_missing)
     for error in errors:
         print(f"FAIL: {error}")
