@@ -80,7 +80,10 @@ def format_compare(result: dict[str, Any]) -> str:
     if result["identical"]:
         lines.append("Identical files.")
         return "\n".join(lines)
-    for title, key in (("Identity", "identity_differences"), ("PowerPlay", "powerplay_differences")):
+    for title, key in (("Identity", "identity_differences"), ("PowerPlay", "powerplay_differences"),
+                       ("Firmware info", "firmware_info_differences"),
+                       ("Data tables (revision)", "data_table_differences"),
+                       ("PSP directory entries", "psp_entry_differences")):
         diffs = result[key]
         lines.append(f"{title}: {'no differences' if not diffs else f'{len(diffs)} field(s) differ'}")
         for d in diffs:

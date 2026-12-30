@@ -88,7 +88,7 @@ def detail_lines(record: dict[str, Any], info: dict[str, Any] | None) -> list[st
     lines += ["", "PowerPlay"]
     if not pp.get("found"):
         lines.append("  not found")
-        return lines
+        return lines + atom_lines(info.get("atom") or {})
     links = ", ".join(f"Gen{l['gen']} x{l['width']}" for l in pp.get("pcie_link_levels", []))
     temps = pp.get("temperature_limits_c") or {}
     lines += [
@@ -103,6 +103,67 @@ def detail_lines(record: dict[str, Any], info: dict[str, Any] | None) -> list[st
     for item in info.get("reference_comparison") or []:
         lines.append(f"  vs reference {item['field']}: parsed {item['parsed']}, reference {item['reference']}"
                      f" ({'agrees' if item['agrees'] else 'DIFFERS'})")
+    return lines + atom_lines(info.get("atom") or {})
+
+
+def atom_lines(atom: dict[str, Any]) -> list[str]:
+    header = atom.get("rom_header") or {}
+    if not header.get("found"):
+        return ["", "AtomBIOS", "  ROM header not found"]
+    data = atom.get("data_tables") or {}
+    command = atom.get("command_tables") or {}
+    lines = [
+        "",
+        "AtomBIOS",
+        f"  Config file:       {_v(header.get('config_filename'))}",
+        f"  Boot message:      {_v(header.get('bootup_message'))}",
+        f"  CRC block:         {_v(header.get('crc_block_value'))} at {header['crc_block_offset']:#x}"
+        if header.get("crc_block_offset") else "  CRC block:         -",
+        f"  Data tables:       {len(data.get('tables', []))} of 35 present (list rev {_v(data.get('revision'))})",
+    ]
+    names = [f"{t['name']}({t['revision']})" for t in data.get("tables", [])]
+    lines += textwrap.wrap(", ".join(names), 76, initial_indent="    ", subsequent_indent="    ")
+    lines.append(f"  Command tables:    {len(command.get('tables', []))} of 81 present")
+    fw = atom.get("firmware_info") or {}
+    lines += ["", "Firmware info"]
+    if not fw.get("found"):
+        lines.append("  not found")
+    elif not fw.get("decoded"):
+        lines.append(f"  revision {fw.get('revision')} (layout not decoded)")
+    else:
+        lines += [
+            f"  Revision:          {fw['revision']}, firmware {fw['firmware_revision']}",
+            f"  Boot clocks:       GFX {fw['bootup_sclk_mhz']:g} MHz, memory {fw['bootup_mclk_mhz']:g} MHz",
+            f"  Boot voltages:     VDDC {fw['bootup_vddc_mv']}, VDDCI {fw['bootup_vddci_mv']}, "
+            f"MVDDC {fw['bootup_mvddc_mv']}, VDDGFX {fw['bootup_vddgfx_mv']} mV",
+            f"  Capabilities:      {fw['firmware_capability']} {', '.join(fw['capabilities']) or '(none named)'}",
+        ]
+        if fw.get("unknown_capability_bits"):
+            lines.append(f"    bits not named in atomfirmware.h: {fw['unknown_capability_bits']}")
+        lines.append(f"  Cooling:           {fw['cooling']}, memory module id {fw['mem_module_id']}")
+    psp = atom.get("psp_directory") or {}
+    lines += ["", "PSP directory (structure only; no signature is checked)"]
+    if not psp.get("found"):
+        lines.append("  not found")
+        return lines
+    if psp.get("error"):
+        lines.append(f"  at {psp['offset']:#x}: {psp['error']}")
+        return lines
+    lines.append(f"  At {psp['offset']:#x}: {psp['entry_count']} entries, checksum "
+                 f"{'ok' if psp['checksum_ok'] else 'MISMATCH'} ({psp['checksum_stored']})")
+    lines.append("    #  type    size   address  observed")
+    for e in psp.get("entries", []):
+        where = f"@{e['address']:#x}" if e["in_rom"] else "outside ROM"
+        lines.append(f"    {e['index']:2d} {e['type']} {e['size']:#7x} {where:>9}"
+                     + (f"  {'; '.join(e['hints'])}" if e["hints"] else ""))
+    ev = atom.get("signing_evidence") or {}
+    lines += [
+        "  Signing evidence (observations, not verified):",
+        f"    $PS1 firmware headers: {ev.get('psp_firmware_headers', 0)}, "
+        f"signature-sized blocks: {ev.get('signature_sized_blocks', 0)}, "
+        f"key-like blocks: {ev.get('key_like_blocks', 0)}",
+        f"    PCI ROM image covered by an entry: {_v(ev.get('image_covered_by_entry'))}",
+    ]
     return lines
 
 

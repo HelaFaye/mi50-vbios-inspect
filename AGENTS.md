@@ -140,6 +140,11 @@ mi50-vbios-inspect inspects AMD Vega 20 (MI50/MI60/Radeon Pro VII) VBIOS ROM ima
 - The offsets were cross-checked against upp (`github.com/sibradzic/upp`, commit `3db7f14`, GPL-3.0): all 29 offsets and the 1730-byte size match. upp is a reference only; do not copy its code here without a licence decision (this repository has no licence file yet).
 - The comparison of the highest PCIe generation and `SocketPowerLimitAc0` with the reference table's "max PCIe Gen" and "power cap" is an assumed mapping. Keep it report-only (not enforced by `verify`) until a real ROM confirms it, and record that confirmation in `findings/`.
 
+### AtomBIOS tables and the PSP directory
+- `vbios_inspect/atomtables.py` takes the ROM header fields, the master data and command table names and the firmware info offsets from Linux v6.18 `atomfirmware.h` (tag commit `7d0a66e4bb90`), printed by `tools/atom_table_offsets.c`. The name lists were extracted from that header and the tool checks each name's index with `offsetof`. Regenerate with the tool; never hand-edit a name, index or offset.
+- The PSP directory layout and its Fletcher-32 checksum (from `num_entries` to the end of the entries) follow coreboot `util/amdfwtool` (tag 25.12, commit `fc37085ddbb9`, GPL-2.0). Only the layout is used; the checksum is an independent implementation. Do not copy coreboot code here without a licence decision.
+- PSP entry types for the GPU are undocumented: keep them numeric, and report entry contents only as observations (`hints`). Never report a signature as verified, and never infer Resizable BAR support from PSP or AtomBIOS data.
+
 ### Safety
 - This repository never flashes or writes to a card. Do not add scripts that run `amdvbflash` write operations or otherwise modify hardware; flashing is the operator's decision, made outside this repository.
 
