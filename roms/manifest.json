@@ -19,6 +19,23 @@
       "notes": "Source named by the evilJazz comparison gist; not on TechPowerUp. PCIR device 0x66a0, AtomBIOS subsystem 0x1002:0x081e. Resizable BAR and BAR0 are the reference table's answer, not yet confirmed on a flashed card."
     },
     {
+      "file": "274474.rom",
+      "source": {
+        "site": "TechPowerUp VGA BIOS Collection",
+        "id": "274474",
+        "url": "https://www.techpowerup.com/vgabios/274474/274474.rom"
+      },
+      "part_number": "113-D1631700-111",
+      "version": "016.004.000.056.013522",
+      "sha256": "68d98d779570f4032ed2b988fea0a35baf20ddb7235034569e165507ab7acd93",
+      "size_bytes": 524288,
+      "downloaded": "2026-12-28",
+      "card": "AMD MI50 32 GB (2020)",
+      "resizable_bar": true,
+      "bar0": "32 GiB",
+      "notes": "Legacy image only (no EFI). PCIR device 0x66a1, AtomBIOS subsystem 0x1002:0x0834, the same as 275395. Downloaded in a browser; the date is the file's timestamp. Resizable BAR and BAR0 are the reference table's answer, not yet confirmed on a flashed card."
+    },
+    {
       "file": "275395.rom",
       "source": {
         "site": "TechPowerUp VGA BIOS Collection",

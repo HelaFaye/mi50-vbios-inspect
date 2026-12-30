@@ -35,6 +35,6 @@ report-only for now.
   to zero (V420 and Pro VII); the legacy images' checksums are valid. Likely
   normal for AMD's signed EFI images; unresolved.
 - `113-D1631700-111` (TechPowerUp 274474), the recommended MI50 compute image,
-  has not been downloaded yet.
+  had not been checked yet; see `2026-12-30-274474-powerplay.md`.
 - Resizable BAR support is not visible in any file; it remains the reference
   table's answer until confirmed on a flashed card.
