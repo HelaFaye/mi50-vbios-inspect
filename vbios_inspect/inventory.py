@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from vbios_inspect.atomtables import describe_atom
 from vbios_inspect.manifest import load_reference
 from vbios_inspect.parse import parse_rom
 from vbios_inspect.powerplay import compare_with_reference, parse_powerplay
@@ -24,6 +25,7 @@ def describe(rom: bytes) -> dict[str, Any]:
     info["powerplay"] = parse_powerplay(rom)
     known = load_reference().get(info["part_number"] or "")
     info["reference_comparison"] = compare_with_reference(info["powerplay"], known)
+    info["atom"] = describe_atom(rom, [i["length_bytes"] for i in info["images"]])
     return info
 
 
@@ -47,6 +49,8 @@ def summary(info: dict[str, Any]) -> dict[str, Any]:
         "top_gfx_mhz": max(gfx) if gfx else None,
         "top_uclk_mhz": max(uclk) if uclk else None,
         "checksums_ok": all(i.get("checksum_ok") for i in images) if images else None,
+        "config_filename": ((info.get("atom") or {}).get("rom_header") or {}).get("config_filename"),
+        "psp_directory": ((info.get("atom") or {}).get("signing_evidence") or {}).get("psp_directory"),
     }
 
 
@@ -113,6 +117,23 @@ def compare(rom_a: bytes, rom_b: bytes) -> dict[str, Any]:
             "size_b": ppb["structure_size"],
             "differing_bytes": sum(x != y for x, y in zip(ta, tb)),
         }
+    fwa, fwb = a["atom"]["firmware_info"], b["atom"]["firmware_info"]
+    firmware = [
+        {"field": k, "a": fwa.get(k), "b": fwb.get(k)}
+        for k in sorted(set(fwa) | set(fwb)) if fwa.get(k) != fwb.get(k)
+    ]
+    ta = {t["name"]: t["revision"] for t in a["atom"]["data_tables"]["tables"]}
+    tb = {t["name"]: t["revision"] for t in b["atom"]["data_tables"]["tables"]}
+    data_tables = [
+        {"field": name, "a": ta.get(name), "b": tb.get(name)}
+        for name in sorted(set(ta) | set(tb)) if ta.get(name) != tb.get(name)
+    ]
+    psa = {e["type"]: e["size"] for e in a["atom"]["psp_directory"].get("entries", [])}
+    psb = {e["type"]: e["size"] for e in b["atom"]["psp_directory"].get("entries", [])}
+    psp = [
+        {"field": f"type {t} size", "a": psa.get(t), "b": psb.get(t)}
+        for t in sorted(set(psa) | set(psb)) if psa.get(t) != psb.get(t)
+    ]
     image_len_a = sum(i["length_bytes"] for i in a["images"])
     image_len_b = sum(i["length_bytes"] for i in b["images"])
     common = min(image_len_a, image_len_b)
@@ -123,6 +144,9 @@ def compare(rom_a: bytes, rom_b: bytes) -> dict[str, Any]:
         "identity_differences": identity,
         "powerplay_differences": pp_fields,
         "powerplay_bytes": pp_bytes,
+        "firmware_info_differences": firmware,
+        "data_table_differences": data_tables,
+        "psp_entry_differences": psp,
         "image_bytes": {
             "length_a": image_len_a,
             "length_b": image_len_b,
