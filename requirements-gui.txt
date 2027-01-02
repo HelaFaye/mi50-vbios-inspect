@@ -1,5 +1,3 @@
-# Optional: only `python -m vbios_inspect gui` needs these. The core, CLI and
-# TUI use the standard library only. PyQt6 is GPL-3.0; see AGENTS.md.
-PyQt6==6.12.2
-PyQt6-Qt6==6.12.1
-PyQt6_sip==13.13.2
+# Optional desktop UI only. The parser, CLI and ncurses TUI use the standard library.
+# PySide6 offers LGPLv3, GPLv2/GPLv3, or commercial licensing; see AGENTS.md.
+PySide6==6.12.1

@@ -114,6 +114,38 @@ class TuiTests(unittest.TestCase):
         _, screen = self.drive([10, 27, ord(" "), tui.KEY_DOWN, ord("c")], height=4)
         self.assertTrue(screen.frames)
 
+    def test_external_tool_shortcuts_from_detail_and_list(self) -> None:
+        statuses = (
+            tui.ToolStatus("upp", "UPP", True, ("upp",), "0.2.4", ("dump",), "available"),
+            tui.ToolStatus("atomdis", "AtomDis", True, ("atomdis",), None, ("list",), "available"),
+        )
+        calls: list[str] = []
+
+        def runner(tool_id: str, rom_path: Path) -> tui.ToolResult:
+            calls.append(f"{tool_id}:{rom_path.name}")
+            return tui.ToolResult(tool_id, True, ("fake-tool",), 0, f"{tool_id} output")
+
+        app = tui.App(self.roms, tool_detector=lambda: statuses, tool_runner=runner)
+        app.handle(10)  # open selected ROM detail
+        app.handle(ord("u"))
+        self.assertEqual(app.view, "tool")
+        self.assertIn("UPP: PASS", "\n".join(app.page))
+        self.assertIn("upp output", "\n".join(app.page))
+        app.handle(27)  # back to ROM list
+        app.handle(ord("a"))  # list shortcut also works
+        self.assertEqual(app.view, "tool")
+        self.assertIn("AtomDis: PASS", "\n".join(app.page))
+        self.assertEqual(calls, ["upp:a.rom", "atomdis:a.rom"])
+
+    def test_external_tool_unavailable_is_not_invoked(self) -> None:
+        statuses = (tui.ToolStatus("upp", "UPP", False, None, None, (), "UPP unavailable"),)
+        calls: list[str] = []
+        app = tui.App(self.roms, tool_detector=lambda: statuses,
+                      tool_runner=lambda tool, path: calls.append(tool))
+        app.handle(ord("u"))
+        self.assertEqual(calls, [])
+        self.assertIn("unavailable", app.message)
+
     def test_dump_command(self) -> None:
         out = io.StringIO()
         with redirect_stdout(out):

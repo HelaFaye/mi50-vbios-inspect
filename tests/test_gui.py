@@ -1,6 +1,6 @@
 """Qt UI, headless (QT_QPA_PLATFORM=offscreen), with synthetic ROMs only.
 
-Skipped when PyQt6 is not installed: the core, CLI and TUI do not need it.
+Skipped when PySide6 is not installed: the core, CLI and TUI do not need it.
 CI installs requirements-gui.txt and runs these tests in their own step.
 """
 from __future__ import annotations
@@ -21,14 +21,14 @@ from tests.test_vbios_inspect import entry
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
     from vbios_inspect import gui
-except ImportError:  # PyQt6 is optional
+except ImportError:  # PySide6 is optional
     gui = None
 
 
 class GuiMissingTests(unittest.TestCase):
-    def test_gui_command_without_pyqt6(self) -> None:
+    def test_gui_command_without_pyside6(self) -> None:
         err = io.StringIO()
         with mock.patch.dict("sys.modules", {"vbios_inspect.gui": None}), redirect_stderr(err):
             code = main(["gui", "roms"])
@@ -36,7 +36,7 @@ class GuiMissingTests(unittest.TestCase):
         self.assertIn("requirements-gui.txt", err.getvalue())
 
 
-@unittest.skipIf(gui is None, "PyQt6 is not installed (pip install -r requirements-gui.txt)")
+@unittest.skipIf(gui is None, "PySide6 is not installed (pip install -r requirements-gui.txt)")
 class GuiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -55,7 +55,14 @@ class GuiTests(unittest.TestCase):
             entry("absent.rom", b"not present"),
         ]
         (self.roms / "manifest.json").write_text(json.dumps({"schema": SCHEMA, "roms": entries}))
-        self.window = gui.MainWindow(self.roms)
+        from vbios_inspect.integrations import ToolStatus
+        self.tool_statuses = (
+            ToolStatus("upp", "UPP - PowerPlay", True, ("upp",), "0.2.4",
+                       ("extract", "dump"), "inspection only"),
+            ToolStatus("atomdis", "AtomDis - AtomBIOS", False, None, None,
+                       (), "not installed"),
+        )
+        self.window = gui.MainWindow(self.roms, tool_detector=lambda: self.tool_statuses)
 
     def tearDown(self) -> None:
         self.window.close()
@@ -69,7 +76,7 @@ class GuiTests(unittest.TestCase):
     def select(self, *rows: int) -> None:
         self.window.table.clearSelection()
         model = self.window.table.selectionModel()
-        from PyQt6.QtCore import QItemSelectionModel
+        from PySide6.QtCore import QItemSelectionModel
         for row in rows:
             model.select(self.window.table.model().index(row, 0),
                          QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
@@ -107,6 +114,13 @@ class GuiTests(unittest.TestCase):
         self.select(0, 2)
         self.window.compare_selected()
         self.assertIn("absent.rom", self.window.statusBar().currentMessage())
+
+    def test_optional_external_tool_availability(self) -> None:
+        self.assertTrue(self.window.tool_buttons["upp"].isEnabled())
+        self.assertFalse(self.window.tool_buttons["atomdis"].isEnabled())
+        self.select(2)
+        self.assertFalse(self.window.tool_buttons["upp"].isEnabled())
+        self.assertFalse(self.window.tool_buttons["atomdis"].isEnabled())
 
     def test_reload_and_bad_folder(self) -> None:
         (self.roms / "b.rom").unlink()
