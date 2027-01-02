@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from vbios_inspect.cli import LIST_COLUMNS, format_compare, list_rows
+from vbios_inspect.integrations import ToolResult, ToolStatus, discover_tools, run_tool
 from vbios_inspect.inventory import compare, describe, load_inventory
 
 KEY_UP, KEY_DOWN, KEY_PPAGE, KEY_NPAGE, KEY_ENTER, KEY_BACKSPACE = (
@@ -22,9 +23,10 @@ KEY_UP, KEY_DOWN, KEY_PPAGE, KEY_NPAGE, KEY_ENTER, KEY_BACKSPACE = (
 ENTER_KEYS = {10, 13, KEY_ENTER}
 BACK_KEYS = {27, 127, 8, KEY_BACKSPACE}
 FOOTER = {
-    "list": "Up/Down move  Enter open  Space mark  c compare  r reload  q quit",
-    "detail": "Up/Down scroll  Esc back  q quit",
+    "list": "Up/Down move  Enter open  u UPP  a AtomDis  Space mark  c compare  q quit",
+    "detail": "Up/Down scroll  u UPP  a AtomDis  Esc back  q quit",
     "compare": "Up/Down scroll  Esc back  q quit",
+    "tool": "Up/Down scroll  Esc back  q quit"
 }
 REF_NOTE = "ReBAR and BAR0 are the reference table's answers, not read from the files."
 
@@ -168,11 +170,19 @@ def atom_lines(atom: dict[str, Any]) -> list[str]:
 
 
 class App:
-    """State machine for the three views; draws on any curses-like screen."""
+    """State machine for the inventory, detail, comparison and tool views."""
 
-    def __init__(self, roms_dir: Path, loader: Callable[[Path], list[dict[str, Any]]] = load_inventory) -> None:
+    def __init__(
+        self,
+        roms_dir: Path,
+        loader: Callable[[Path], list[dict[str, Any]]] = load_inventory,
+        tool_detector: Callable[[], tuple[ToolStatus, ...]] = lambda: discover_tools(probe_versions=False),
+        tool_runner: Callable[[str, Path], ToolResult] = run_tool,
+    ) -> None:
         self.roms_dir = roms_dir
         self.loader = loader
+        self.tool_runner = tool_runner
+        self.tools = {tool.tool_id: tool for tool in tool_detector()}
         self.view = "list"
         self.selected = 0
         self.scroll = 0
@@ -215,6 +225,26 @@ class App:
             format_compare(result).splitlines()
         self.view, self.scroll = "compare", 0
 
+    def open_tool(self, tool_id: str) -> None:
+        if not self.records or not self.records[self.selected]["present"]:
+            self.message = "Select a present ROM before running an external analyzer."
+            return
+        tool = self.tools.get(tool_id)
+        if tool is None or not tool.available:
+            self.message = tool.note if tool else f"Unknown tool: {tool_id}"
+            return
+        rom_path = Path(self.records[self.selected]["path"])
+        self.page = [f"Running {tool.label} on {rom_path}..."]
+        self.view, self.scroll = "tool", 0
+        result = self.tool_runner(tool_id, rom_path)
+        status = "PASS" if result.success else "FAIL"
+        self.page = [f"{tool.label}: {status}", f"ROM: {rom_path}", ""]
+        self.page.extend((result.output or "The tool returned no output.").splitlines())
+        if result.error:
+            self.page.extend(["", f"Error: {result.error}"])
+        if result.returncode is not None:
+            self.page.extend(["", f"Exit status: {result.returncode}"])
+
     def handle(self, key: int) -> bool:
         """Apply one key press. Returns False when the app should exit."""
         self.message = ""
@@ -227,6 +257,10 @@ class App:
                 self.selected = min(len(self.records) - 1, self.selected + 1)
             elif key in ENTER_KEYS:
                 self.open_detail()
+            elif key in (ord("u"), ord("U")):
+                self.open_tool("upp")
+            elif key in (ord("a"), ord("A")):
+                self.open_tool("atomdis")
             elif key == ord(" "):
                 if self.selected in self.marked:
                     self.marked.remove(self.selected)
@@ -238,7 +272,11 @@ class App:
                 self.reload()
                 self.message = "Reloaded."
             return True
-        if key in BACK_KEYS:
+        if self.view == "detail" and key in (ord("u"), ord("U")):
+            self.open_tool("upp")
+        elif self.view == "detail" and key in (ord("a"), ord("A")):
+            self.open_tool("atomdis")
+        elif key in BACK_KEYS:
             self.view, self.scroll = "list", 0
         elif key in (KEY_UP, ord("k")):
             self.scroll = max(0, self.scroll - 1)

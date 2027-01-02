@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from vbios_inspect.integrations import discover_tools, run_tool
 from vbios_inspect.inventory import compare, describe, load_inventory
 from vbios_inspect.manifest import verify
 
@@ -110,11 +111,16 @@ def main(argv: list[str] | None = None) -> int:
     compare_cmd.add_argument("rom_a", type=Path)
     compare_cmd.add_argument("rom_b", type=Path)
     compare_cmd.add_argument("--json", action="store_true", help="print the comparison as JSON")
-    tui_cmd = commands.add_parser("tui", help="browse and compare the manifest ROMs in a terminal UI (curses)")
+    tui_cmd = commands.add_parser("tui", help="browse and compare the manifest ROMs in an ncurses terminal")
     tui_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
     tui_cmd.add_argument("--dump", action="store_true", help="print the list screen as text instead of opening the UI")
-    gui_cmd = commands.add_parser("gui", help="browse and compare the manifest ROMs in a Qt window (needs PyQt6)")
+    gui_cmd = commands.add_parser("gui", help="browse and compare ROMs in the optional PySide6 desktop UI")
     gui_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
+    tools_cmd = commands.add_parser("tools", help="report availability of optional ROM inspection tools")
+    external_cmd = commands.add_parser("external", help="run a read-only external analyzer against one ROM")
+    external_cmd.add_argument("tool", choices=("upp", "atomdis"))
+    external_cmd.add_argument("rom", type=Path)
+    external_cmd.add_argument("--timeout", type=int, default=30, help="maximum seconds per tool operation")
     verify_cmd = commands.add_parser("verify", help="check every ROM in a directory against its manifest.json")
     verify_cmd.add_argument("roms_dir", type=Path, nargs="?", default=Path("roms"))
     verify_cmd.add_argument("--allow-missing", action="store_true",
@@ -142,11 +148,24 @@ def main(argv: list[str] | None = None) -> int:
             print(tui.dump(args.roms_dir))
             return 0
         return tui.run(args.roms_dir)
+    if args.command == "tools":
+        for tool in discover_tools():
+            state = "available" if tool.available else "not installed"
+            version = f" ({tool.version})" if tool.version else ""
+            print(f"{tool.label}: {state}{version} — {tool.note}")
+        return 0
+    if args.command == "external":
+        result = run_tool(args.tool, args.rom, timeout=args.timeout)
+        if result.output:
+            print(result.output)
+        if result.error:
+            print(f"ERROR: {result.error}", file=sys.stderr)
+        return 0 if result.success else 1
     if args.command == "gui":
         try:
-            gui = importlib.import_module("vbios_inspect.gui")  # PyQt6 is optional; only this command needs it
+            gui = importlib.import_module("vbios_inspect.gui")  # PySide6 is optional; only this command needs it
         except ImportError as exc:
-            print(f"The Qt UI needs PyQt6 ({exc}). Install it with: python -m pip install -r requirements-gui.txt",
+            print(f"The Qt UI needs PySide6 ({exc}). Install it with: python -m pip install -r requirements-gui.txt",
                   file=sys.stderr)
             return 2
         return gui.run(args.roms_dir)

@@ -116,13 +116,13 @@ mi50-vbios-inspect inspects AMD Vega 20 (MI50/MI60/Radeon Pro VII) VBIOS ROM ima
 
 ### Commands
 - Python 3.10+, standard library only (CI uses 3.12). Do not add runtime dependencies without a recorded reason.
-- Recorded exception: the optional Qt UI (`vbios_inspect/gui.py`, `python -m vbios_inspect gui`) needs PyQt6, pinned in `requirements-gui.txt` (chosen by the repository owner, 2026-12-30). Import it only in `gui.py`, and import `gui.py` only from the `gui` command, so the core, CLI and TUI keep working without it; CI runs the main tests before installing it. PyQt6 is GPL-3.0: this repository has no licence yet, and choosing one later must account for that if the GUI is distributed with PyQt6.
+- Recorded exception: the optional desktop UI (`vbios_inspect/gui.py`, `python -m vbios_inspect gui`) needs PySide6, pinned in `requirements-gui.txt` at 6.12.1. Import it only in `gui.py`, and import `gui.py` only from the `gui` command, so the core, CLI and ncurses TUI keep working without it; CI runs the main tests before installing it. PySide6 is available under LGPLv3, GPLv2/GPLv3, or a commercial license. This repository has no licence yet; document the selected licensing path before distributing the desktop UI.
 - Unit tests: run the same command as `.github/workflows/ci.yml` (currently `python -m unittest discover -s tests -t . -v`; `-t .` lets test modules import each other's synthetic-ROM builders).
 - Manifest: `python -m vbios_inspect verify roms` locally with the ROMs present; `python -m vbios_inspect verify roms --allow-missing` without them, as CI does.
 - `python -m vbios_inspect parse FILE` prints a ROM's structure, identity and PowerPlay limits as JSON; `list [DIR]` and `compare A B` (both with `--json`) print the manifest inventory and the differences between two images.
-- Front-ends (CLI, and the planned curses TUI and Qt GUI) build on `vbios_inspect/inventory.py` only, so they show the same data. Put new derived values there, not in a front-end. Keep reference-table answers labelled as such (`ref_*`) in every view.
+- Front-ends (CLI, ncurses TUI and PySide6 desktop GUI) build on `vbios_inspect/inventory.py` only, so they show the same data. Put new derived values there, not in a front-end. Keep reference-table answers labelled as such (`ref_*`) in every view.
 - The curses TUI (`vbios_inspect/tui.py`, `python -m vbios_inspect tui`) keeps its screen logic in `App`, which tests drive through a fake screen; `tests/test_tui.py` also runs the real UI under an 80x24 pseudo-terminal. Keep the list's key columns (file, part number, reference ReBAR and BAR0) within 80 columns: serial consoles on the board are that wide.
-- The Qt UI tests (`tests/test_gui.py`) run headless with `QT_QPA_PLATFORM=offscreen` and skip without PyQt6. Never let a test reach `QApplication.exec()` or a modal dialog: it blocks the run.
+- The PySide6 UI tests (`tests/test_gui.py`) run headless with `QT_QPA_PLATFORM=offscreen` and skip without PySide6. Never let a test reach `QApplication.exec()` or a modal dialog: it blocks the run.
 
 ### ROM files (AMD proprietary firmware)
 - The repository is public. Never commit a ROM image: `roms/*.rom` is git-ignored, and the CI step "no ROM images while the repository is public" fails on any committed `.rom`, or on any ROM outside `roms/`. Do not weaken that guard, or the ignore rule, to make a change pass.
@@ -144,6 +144,11 @@ mi50-vbios-inspect inspects AMD Vega 20 (MI50/MI60/Radeon Pro VII) VBIOS ROM ima
 - `vbios_inspect/atomtables.py` takes the ROM header fields, the master data and command table names and the firmware info offsets from Linux v6.18 `atomfirmware.h` (tag commit `7d0a66e4bb90`), printed by `tools/atom_table_offsets.c`. The name lists were extracted from that header and the tool checks each name's index with `offsetof`. Regenerate with the tool; never hand-edit a name, index or offset.
 - The PSP directory layout and its Fletcher-32 checksum (from `num_entries` to the end of the entries) follow coreboot `util/amdfwtool` (tag 25.12, commit `fc37085ddbb9`, GPL-2.0). Only the layout is used; the checksum is an independent implementation. Do not copy coreboot code here without a licence decision.
 - PSP entry types for the GPU are undocumented: keep them numeric, and report entry contents only as observations (`hints`). Never report a signature as verified, and never infer Resizable BAR support from PSP or AtomBIOS data.
+
+### Optional external inspection tools
+- `vbios_inspect/integrations.py` detects UPP and AtomDis without importing their code. The adapters invoke only UPP `extract`/`dump` and AtomDis `i`/`l` (info/table list), via argument arrays with timeouts. Keep UPP `set`, `undump`, `inject`, all ROM writes, and hardware writes out of the UI and CLI.
+- External tools are optional. Core parsing, CLI, TUI and GUI must remain functional when either or both are absent. Tests must use fake tools/synthetic ROMs and never depend on a live installation.
+- UPP is GPL-3.0 and AtomDis source identifies GPL-2.0 but its fork has no LICENSE file. Invoke them as separate executables; do not copy or vendor their code without a separate licensing review.
 
 ### Safety
 - This repository never flashes or writes to a card. Do not add scripts that run `amdvbflash` write operations or otherwise modify hardware; flashing is the operator's decision, made outside this repository.

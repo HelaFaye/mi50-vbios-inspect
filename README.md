@@ -11,7 +11,7 @@ VBIOS with Resizable BAR so BAR0 can be shrunk to 256 MiB.
   parser (`powerplay.py`), AtomBIOS tables, firmware info and PSP directory
   (`atomtables.py`), manifest checker (`manifest.py`), the shared model
   every front-end uses (`inventory.py`: ROM list and comparison), CLI
-  (`cli.py`), terminal UI (`tui.py`, curses) and optional Qt UI (`gui.py`).
+  (`cli.py`), ncurses TUI (`tui.py`), and optional PySide6 desktop UI (`gui.py`).
 - `tools/vega20_pptable_offsets.c` and `tools/atom_table_offsets.c`:
   regenerate the PowerPlay and AtomBIOS layouts from the Linux amdgpu headers.
 - `reference/known-vbios.json`: the community comparison's VBIOS table
@@ -28,14 +28,40 @@ VBIOS with Resizable BAR so BAR0 can be shrunk to 256 MiB.
 python3 -m vbios_inspect parse roms/274474.rom   # structure, identity, PowerPlay limits
 python3 -m vbios_inspect list                    # one line per manifest ROM (--json for all fields)
 python3 -m vbios_inspect compare roms/274474.rom roms/275395.rom   # how two images differ (--json)
-python3 -m vbios_inspect tui                     # browse and compare in a terminal (curses; --dump prints text)
-python3 -m vbios_inspect gui                     # the same in a Qt window (pip install -r requirements-gui.txt)
+python3 -m vbios_inspect tui                     # ncurses browser; --dump prints text
+python3 -m vbios_inspect gui                     # PySide6 desktop UI (pip install -r requirements-gui.txt)
+python3 -m vbios_inspect tools                   # detect optional UPP / AtomDis analyzers
+python3 -m vbios_inspect external upp ROM.rom    # read-only PowerPlay analysis with UPP
+python3 -m vbios_inspect external atomdis ROM.rom # read-only AtomBIOS analysis with AtomDis
 python3 -m vbios_inspect verify                  # every ROM against roms/manifest.json
 python3 -m unittest discover -s tests -t .
 ```
 
-Python 3.10+, standard library only, except the optional Qt UI, which needs
-PyQt6 (GPL-3.0; versions pinned in `requirements-gui.txt`).
+Python 3.10+, standard library only, except the optional PySide6 desktop UI,
+which is pinned in `requirements-gui.txt`. The ncurses TUI remains standard-library
+only. PySide6 is available under LGPLv3, GPLv2/GPLv3 or commercial licensing;
+any distributed build must document and satisfy the selected licensing path.
+
+## Optional external analyzers
+
+The shared inventory/parser remains authoritative and works without external
+tools. The ncurses TUI and PySide6 desktop UI detect UPP and AtomDis independently
+and expose only the analyzer actions available on the host:
+
+- **UPP** extracts a temporary PowerPlay table from the selected ROM and dumps
+  its decoded values. The temporary table is deleted when the analysis ends.
+- **AtomDis** runs its read-only ROM identity (`i`) and table-list (`l`) commands.
+
+No UPP `set`, `undump`, or ROM `inject` operation is exposed. No AtomDis output
+path or hardware-writing command is exposed. Adapters invoke executables without
+a shell and apply a timeout. Nothing is vendored or imported from the external
+projects.
+
+Install UPP with its upstream instructions or set `MI50_UPP_EXECUTABLE` to its
+executable path. Build AtomDis separately and put `atomdis` on `PATH`, or set
+`MI50_ATOMDIS_EXECUTABLE`. Run `python -m vbios_inspect tools` to see discovery
+status. The TUI accepts `u` for UPP and `a` for AtomDis from the ROM list/detail
+view; the desktop UI has an External tools tab.
 
 ## What the parser can and can't tell
 
